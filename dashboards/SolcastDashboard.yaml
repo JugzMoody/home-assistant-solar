@@ -87,6 +87,9 @@ views:
               # simultaneous high read, producing an impossible combined spike
               # (~9.8 kW on a ~10 kW array). The median window rejects those
               # brief transients while still tracking genuine ramps.
+              # extend_to: now on the three actual-output lines (2026-12-05):
+              # by default apexcharts holds the last reading flat to the end of
+              # the day, drawing fake horizontal lines across the forecast.
               - entity: sensor.total_solar_power_smoothed
                 name: Actual (site)
                 type: line
@@ -94,6 +97,7 @@ views:
                 color: "#1e88e5"
                 unit: kW
                 transform: "return x / 1000;"
+                extend_to: now
               # Per-inverter actual, to judge EACH array against the forecast.
               # Early morning the WSW ("West") array is still shaded, so the
               # forecast curve is essentially East-only then — compare the
@@ -108,6 +112,7 @@ views:
                 color: "#8e24aa"
                 unit: kW
                 transform: "return x / 1000;"
+                extend_to: now
               - entity: sensor.sungrow_solar_only
                 name: Sungrow (West) actual
                 type: line
@@ -115,6 +120,7 @@ views:
                 color: "#00acc1"
                 unit: kW
                 transform: "return x / 1000;"
+                extend_to: now
           # Fronius per-string DC current + combined total.
           # Array is now split 10 panels per MPPT (two INDEPENDENT strings), so
           # each channel MPP-tracks its own string — voltages and currents will

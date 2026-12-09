@@ -593,10 +593,15 @@ template:
         availability: >-
           {{ has_value('sensor.total_solar_power')
              and has_value('sensor.fronius_live_ac_power') }}
+        # Capped at 5000 W, the SG5.0RS rated output (2026-12-05). The total
+        # updates every ~2 s but the Fronius is polled every 10 s, so when a
+        # cloud clears the total jumps first and the whole jump lands here
+        # until the next Fronius poll. That read up to 9.1 kW on a 5 kW
+        # inverter (144 readings above 5.2 kW in one cloudy morning).
         state: >-
           {%- set total = states('sensor.total_solar_power') | float(0) -%}
           {%- set fronius = states('sensor.fronius_live_ac_power') | float(0) -%}
-          {{ [ total - fronius, 0 ] | max | round(0) }}
+          {{ [ [ total - fronius, 0 ] | max, 5000 ] | min | round(0) }}
 
   # ------------------------------------------------------------------
   # Solar tracking vs Solcast forecast.
