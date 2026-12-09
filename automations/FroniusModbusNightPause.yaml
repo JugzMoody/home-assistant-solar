@@ -1,0 +1,83 @@
+id: "1796520000001"
+alias: Pause Fronius Modbus polling overnight
+description: >-
+  WHY THIS EXISTS (2026-12-10): the Fronius goes to sleep after dark and closes
+  its Modbus port, but HA keeps polling it every 5-10 s. Every poll fails and
+  logs one error per register, about 2,000 lines an hour all night. That buried
+  the real clues when HA hung during the 3 am PowerSync update restart on
+  2026-12-10.
+
+  Stops the fronius_inverter hub 30 min after sunset and brings it back 30 min
+  before sunrise. Sunrise/sunset come from HA's Sun integration (home location
+  in Settings -> System -> General), so the times follow the seasons.
+
+  Nothing is lost overnight: the Fronius sensors are already unavailable while
+  it sleeps, and so are the templates built on them (sungrow_solar_only, the
+  Sungrow output %). The curtailment automations only write to the Fronius
+  during negative prices or to release a limit, and a write to a stopped hub
+  fails the same way a write to the sleeping inverter already does.
+
+  HA 2026.12 has modbus.stop but no per-hub restart, so the morning step uses
+  modbus.reload, which reloads BOTH hubs (Fronius and Sungrow). That is harmless
+  before sunrise. It is followed by template.reload for the same reason as
+  TemplateReloadOnStart.yaml: template sensors fed by Modbus can freeze when
+  their sources come back.
+
+  The start trigger covers HA restarting overnight, which would otherwise start
+  polling the sleeping Fronius again until morning.
+triggers:
+  - trigger: sun
+    event: sunset
+    offset: "00:30:00"
+    id: pause
+  - trigger: homeassistant
+    event: start
+    id: start
+  - trigger: sun
+    event: sunrise
+    offset: "-00:30:00"
+    id: resume
+mode: queued
+actions:
+  - choose:
+      # Evening, or HA started during the night window: stop polling.
+      - conditions:
+          - condition: or
+            conditions:
+              - condition: trigger
+                id: pause
+              - condition: and
+                conditions:
+                  - condition: trigger
+                    id: start
+                  # "Night window" = after sunset+30 OR before sunrise-30.
+                  # A single sun condition with both after and before means AND,
+                  # which can never be true across midnight, hence the OR.
+                  - condition: or
+                    conditions:
+                      - condition: sun
+                        after: sunset
+                        after_offset: "00:30:00"
+                      - condition: sun
+                        before: sunrise
+                        before_offset: "-00:30:00"
+        sequence:
+          # On start, let the modbus integration finish setting up first.
+          - if:
+              - condition: trigger
+                id: start
+            then:
+              - delay:
+                  seconds: 60
+          - action: modbus.stop
+            data:
+              hub: fronius_inverter
+      # Morning: reload both hubs, then re-attach the template listeners.
+      - conditions:
+          - condition: trigger
+            id: resume
+        sequence:
+          - action: modbus.reload
+          - delay:
+              seconds: 30
+          - action: template.reload
