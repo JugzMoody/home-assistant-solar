@@ -90,11 +90,14 @@ views:
               # extend_to: now on the three actual-output lines (2026-12-05):
               # by default apexcharts holds the last reading flat to the end of
               # the day, drawing fake horizontal lines across the forecast.
+              # Total is navy and bold, inverter lines thinner (2026-12-11):
+              # the old blue total (#1e88e5, 2 px) blurred into the cyan
+              # Sungrow line whenever generation dipped.
               - entity: sensor.total_solar_power_smoothed
                 name: Actual (site)
                 type: line
-                stroke_width: 2
-                color: "#1e88e5"
+                stroke_width: 3.5
+                color: "#0d47a1"
                 unit: kW
                 transform: "return x / 1000;"
                 extend_to: now
@@ -108,7 +111,7 @@ views:
               - entity: sensor.fronius_live_ac_power
                 name: Fronius (East) actual
                 type: line
-                stroke_width: 2
+                stroke_width: 1.5
                 color: "#8e24aa"
                 unit: kW
                 transform: "return x / 1000;"
@@ -116,7 +119,7 @@ views:
               - entity: sensor.sungrow_solar_only
                 name: Sungrow (West) actual
                 type: line
-                stroke_width: 2
+                stroke_width: 1.5
                 color: "#00acc1"
                 unit: kW
                 transform: "return x / 1000;"
