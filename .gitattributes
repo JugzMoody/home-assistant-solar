@@ -1,0 +1,2 @@
+# Shell scripts run on Linux (the DiskStation); CRLF breaks them.
+*.sh text eol=lf
