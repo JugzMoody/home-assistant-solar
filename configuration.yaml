@@ -678,7 +678,28 @@ template:
             {% set dc2 = states('sensor.fronius_string_2_dc_power') | float(-1) %}
             {% set dc = (dc1 if dc1 > 0 else 0) + (dc2 if dc2 > 0 else 0) %}
             {% set cap = (dc * 1.05) if dc >= 200 else 5100 %}
-            {% if p <= cap %}{{ p | round(0) }}
+            {# LOW-side guard (2026-12-11). The cap above only catches readings
+               that are too HIGH. On 2026-12-11 three single polls read too LOW
+               while the inverter was producing normally: 0 W twice (11:47,
+               14:44, with 3.6 / 1.9 kW of DC coming in) and 332 W instead of
+               3,322 W once (12:32, the same mantissa / W_SF timing mismatch,
+               in the other direction). Each one made sungrow_solar_only
+               (total - fronius) jump to its 5 kW cap.
+               Hold the last good value when the inverter is producing (MPPT or
+               Throttled), the strings are delivering > 1 kW, yet AC reads below
+               20% of DC. Throttled is included because the same bad readings
+               happen during curtailment (DC still ~3.3 kW, AC read 336 W), and
+               real curtailment lowers DC too, so it still shows once DC
+               updates. Stopped/other states pass through.
+               Backtest over 15 days (27 Nov - 11 Dec): single-poll dips 287 ->
+               10. Every hold over 30 s (12 of 658, longest 291 s) was a run of
+               bad readings with DC staying up; no real drop was held > 30 s.
+               Cost: DC is polled about every 30 s, so a real > 80% drop inside
+               one DC poll can be held for up to ~30 s before it shows. #}
+            {% set op = states('sensor.fronius_operating_state') %}
+            {% set producing = op in ['MPPT (Producing)', 'Throttled'] %}
+            {% set too_low = producing and dc > 1000 and p < dc * 0.2 %}
+            {% if p <= cap and not too_low %}{{ p | round(0) }}
             {% else %}{{ states('sensor.fronius_live_ac_power') | float(0) }}{% endif %}
           {% endif %}
         availability: >-
