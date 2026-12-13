@@ -39,8 +39,11 @@ actions:
       grid: "{{ states('sensor.power_sync_grid_power') | float(0) }}"
       reserve: "{{ states('number.power_sync_tesla_backup_reserve') | float(0) }}"
       # Re-assert PowerSync's COMMANDED reserve (so actual matches commanded),
-      # floored at the 10% hardware minimum.
-      release_reserve: "{{ [ (reserve | int(10)), 10 ] | max }}"
+      # floored at the 5% reserve configured in PowerSync. Was a 10% floor;
+      # lowered 2026-12-13 when the reserve went to 5%, so a trigger can't push
+      # it back up to 10% (PowerSync then adopts the higher Powerwall reading as
+      # its hardware reserve and keeps enforcing it).
+      release_reserve: "{{ [ (reserve | int(5)), 5 ] | max }}"
   # Force PowerSync to re-read Tesla — a stale local snapshot can mask the real
   # Gateway reserve. This refreshes the reading and may prompt PS to re-apply.
   - action: power_sync.sync_now
